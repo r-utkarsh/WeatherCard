@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Weather App Card</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="card">
+        <div class="search">
+            <input type="text" placeholder="Enter city name" spellcheck="false">
+            <button><img src="images/search.svg"></button>
+        </div>
+        <div class="error">
+            <p>Invalid city name</p>
+        </div>
+        <div class="clock"></div>
+        <div class="weather">
+            <img  class="weather-icon">
+            <h1 class="temp"></h1>
+            <div class="city-row">
+                <h2 class="city"></h2>
+                <h3 class="country"></h3>
+            </div>
+            <div class="details">
+                <div class="col">
+                    <img src="images/humidity.svg" class="humidity-icon">
+                    <div>
+                        <p class="humidity"></p>
+                        <p>Humidity</p>
+                    </div>
+                </div>
+                <div class="col">
+                    <img src="images/wind.svg" class="wind-icon">
+                    <div>
+                        <p class="wind"></p>
+                        <p>Wind Speed</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <script>
+        const baseUrl = "https://api.openweathermap.org/data/2.5/weather?units=metric&q=";
+        const apiKey = "f3b7d07290580aa2ff2cff5776817790";
+        const searchBox = document.querySelector(".search input");
+        const searchBtn = document.querySelector(".search button");
+        const weatherIcon = document.querySelector(".weather-icon");
+        const card = document.querySelector(".card");
+        let clockTimer = null;
+
+        function updateClock(timezoneOffset) {
+            if (clockTimer) clearInterval(clockTimer);
+            const clockElement = document.querySelector(".clock");
+
+            function tick() {
+                const now = new Date();
+                const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+                const cityTime = new Date(utc + (timezoneOffset * 1000));
+                
+                let hours = cityTime.getHours();
+                const minutes = String(cityTime.getMinutes()).padStart(2, '0');
+                const seconds = String(cityTime.getSeconds()).padStart(2, '0');
+                const ampm = hours >= 12 ? 'PM' : 'AM';
+                
+                hours = hours % 12;
+                hours = hours ? hours : 12;
+                const formattedHours = String(hours).padStart(2, '0');
+
+                if (clockElement) {
+                    clockElement.innerHTML = `${formattedHours}:${minutes}:${seconds} ${ampm}`;
+                }
+            }
+
+            tick();
+            clockTimer = setInterval(tick, 1000);
+        }
+
+        async function checkWhether(city) {
+            const response = await fetch(baseUrl + encodeURIComponent(city) + `&appid=${apiKey}`);
+
+            if(response.status == 404){
+                document.querySelector(".error").style.display = "block";  
+                document.querySelector(".weather").style.display = "none";  
+                card.classList.remove("day", "night");
+                if (clockTimer) clearInterval(clockTimer);
+            }
+            else{
+                var data = await response.json();
+                console.log(data);
+                // Determine day or night
+                const isDay = data.weather[0].icon.endsWith('d');
+                if (isDay) {
+                    card.classList.add("day");
+                    card.classList.remove("night");
+                } else {
+                    card.classList.add("night");
+                    card.classList.remove("day");
+                }
+
+                // Start/Update the local clock
+                updateClock(data.timezone);
+
+                document.querySelector(".city").innerHTML = data.name;
+                document.querySelector(".country").innerHTML = data.sys.country;
+                document.querySelector(".temp").innerHTML = Math.round(data.main.temp) + "°C";
+                document.querySelector(".humidity").innerHTML = data.main.humidity + "%";
+                document.querySelector(".wind").innerHTML = data.wind.speed + " Km/h";
+
+                // Set weather icon based on day/night
+                const weather = data.weather[0].main;
+                if (isDay) {
+                    if (weather == 'Clouds') weatherIcon.src = "images/new cloudy 2.svg";
+                    else if (weather == 'Rain') weatherIcon.src = "images/rainy.svg";
+                    else if (weather == 'Sunny' || weather == 'Clear') weatherIcon.src = "images/sunny2.svg";
+                    else if (weather == 'Mist') weatherIcon.src = "images/mistCurve.svg";
+                    else if (weather == 'Drizzle') weatherIcon.src = "images/drizzle.svg";
+                    else if (weather == 'Haze') weatherIcon.src = "images/hazeCurve.svg";
+                    else if (weather == 'Snow') weatherIcon.src = "images/snow.svg";
+                } else {
+                    if (weather == 'Clouds') weatherIcon.src = "nightImages/cloudNight.svg";
+                    else if (weather == 'Rain') weatherIcon.src = "nightImages/rainyNight.svg";
+                    else if (weather == 'Sunny' || weather == 'Clear') weatherIcon.src = "nightImages/night clear moon.png";
+                    else if (weather == 'Mist') weatherIcon.src = "nightImages/mistNight.svg";
+                    else if (weather == 'Drizzle') weatherIcon.src = "nightImages/drizzleNight.svg";
+                    else if (weather == 'Haze') weatherIcon.src = "nightImages/hazeNIght.svg";
+                    else if (weather == 'Snow') weatherIcon.src = "nightImages/snowNight.svg";
+                }
+
+                // Swap humidity & wind detail icons for night
+                document.querySelector(".humidity-icon").src = isDay ? "images/humidity.svg" : "nightImages/humidNIght.svg";
+                document.querySelector(".wind-icon").src = isDay ? "images/wind.svg" : "nightImages/windNIght.svg";
+
+                document.querySelector(".error").style.display = "none";
+                document.querySelector(".weather").style.display = "block";
+
+            }
+        }
+        searchBtn.addEventListener("click", () => {
+            checkWhether(searchBox.value);
+            searchBox.value = "";
+        });
+
+        searchBox.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                checkWhether(searchBox.value);
+                searchBox.value = "";
+            }
+        });
+
+    </script>
+</body>
+
+</html>
